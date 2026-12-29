@@ -1,5 +1,12 @@
 import math
 
+index = [
+    ("Cats sleep most of the day.",         [0.9, 0.1, 0.0]),
+    ("Pizza is baked in a very hot oven.",  [0.0, 0.9, 0.1]),
+    ("Laptops need regular updates.",       [0.0, 0.1, 0.9]),
+    ("Dogs love eating chicken.",           [0.7, 0.6, 0.0]),
+]
+
 def length(a):
     total = 0
     for x in a:
@@ -15,3 +22,13 @@ def cosine_similarity(a, b):
     return dot / (length(a) * length(b))
 
 print(cosine_similarity([2, 3], [4, 5]))
+
+def retrieve(question_vector, k):
+    scores = []
+    for text, vector in index:
+        score = cosine_similarity(question_vector, vector)
+        scores.append((score, text))
+    ordered = sorted(scores, reverse=True)
+    return ordered[:k]
+
+print(retrieve([1.0, 0.0, 0.0], k=2))
