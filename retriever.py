@@ -31,4 +31,5 @@ def retrieve(question_vector, k):
     ordered = sorted(scores, reverse=True)
     return ordered[:k]
 
-print(retrieve([1.0, 0.0, 0.0], k=2))
+print(retrieve([1.0, 0.0, 0.0], k=2))  # What do pets do?
+print(retrieve([0.7, 0.7, 0.0], k=1))  # What do animals eat?
