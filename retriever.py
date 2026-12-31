@@ -1,21 +1,49 @@
-import math
 import json
+import math
 import urllib.request
 
-index = [
-    ("Cats sleep most of the day.",         [0.9, 0.1, 0.0]),
-    ("Pizza is baked in a very hot oven.",  [0.0, 0.9, 0.1]),
-    ("Laptops need regular updates.",       [0.0, 0.1, 0.9]),
-    ("Dogs love eating chicken.",           [0.7, 0.6, 0.0]),
+CHUNKS = [
+    "Cats sleep most of the day.",
+    "Pizza is baked in a very hot oven.",
+    "Laptops need regular updates.",
+    "Dogs love eating chicken.",
 ]
+CUTOFF = 0.6  # below this score, we say "I don't know"
 
+
+# ---------- Talking to Ollama ----------
+def call_ollama(path, data):
+    request = urllib.request.Request(
+        "http://localhost:11434/api/" + path,
+        data=json.dumps(data).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request) as response:
+        return json.loads(response.read())
+
+
+def embed(text):
+    data = {"model": "nomic-embed-text", "input": text}
+    return call_ollama("embed", data)["embeddings"][0]
+
+
+def ask_llm(prompt):
+    data = {
+        "model": "llama3.2:3b",
+        "prompt": prompt,
+        "stream": False,
+        "options": {"temperature": 0},
+    }
+    return call_ollama("generate", data)["response"]
+
+
+# ---------- Cosine similarity ----------
 def length(a):
     total = 0
     for x in a:
         total = total + x * x
     return math.sqrt(total)
 
-print(length([3, 4]))
 
 def cosine_similarity(a, b):
     dot = 0
@@ -23,39 +51,41 @@ def cosine_similarity(a, b):
         dot = dot + x * y
     return dot / (length(a) * length(b))
 
-print(cosine_similarity([2, 3], [4, 5]))
 
-def retrieve(question_vector, k):
+# ---------- RAG ----------
+def retrieve(question, k):
+    question_vector = embed("search_query: " + question)
     scores = []
     for text, vector in index:
-        score = cosine_similarity(question_vector, vector)
-        scores.append((score, text))
-    ordered = sorted(scores, reverse=True)
-    return ordered[:k]
+        scores.append((cosine_similarity(question_vector, vector), text))
+    return sorted(scores, reverse=True)[:k]
 
-print(retrieve([1.0, 0.0, 0.0], k=2))  # What do pets do?
-print(retrieve([0.7, 0.7, 0.0], k=1))  # What do animals eat?
 
 def build_prompt(question, results):
     context = ""
     for score, text in results:
         context = context + text + "\n"
-    return f"""Read the context. If it does not contain the answer to the question, reply only with: I don't know. Otherwise, answer using only the context.
+    return f"""Answer the question using only the context.
 
 Context:
 {context}
-Question: {"What do animals eat?"}"""
+Question: {question}"""
 
-def ask_llm(prompt):
-    data = {"model": "llama3.2:3b", "prompt": prompt, "stream": False, "options": {"temperature": 0}}
-    request = urllib.request.Request(
-        "http://localhost:11434/api/generate",
-        data=json.dumps(data).encode(),
-        headers={"Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(request) as response:
-        return json.loads(response.read())["response"]
 
-results = retrieve([0.7, 0.7, 0.0], k=2)
-prompt = build_prompt("What is the capital of France?", results)
-print(ask_llm(prompt))
+def rag(question):
+    results = retrieve(question, k=2)
+    print("\nQuestion:", question)
+    for score, text in results:
+        print(round(score, 2), text)
+    if results[0][0] < CUTOFF:
+        return "I don't know"
+    return ask_llm(build_prompt(question, results))
+
+
+# ---------- Run it ----------
+index = []
+for text in CHUNKS:
+    index.append((text, embed("search_document: " + text)))
+
+for question in ["What do dogs love eating?", "What is the capital of France?"]:
+    print("Answer:", rag(question))
