@@ -1,4 +1,6 @@
 import math
+import json
+import urllib.request
 
 index = [
     ("Cats sleep most of the day.",         [0.9, 0.1, 0.0]),
@@ -38,11 +40,22 @@ def build_prompt(question, results):
     context = ""
     for score, text in results:
         context = context + text + "\n"
-    return f"""Answer using only this context. If the answer isn't there, say "I don't know".
+    return f"""Read the context. If it does not contain the answer to the question, reply only with: I don't know. Otherwise, answer using only the context.
 
 Context:
 {context}
 Question: {"What do animals eat?"}"""
 
+def ask_llm(prompt):
+    data = {"model": "llama3.2:3b", "prompt": prompt, "stream": False, "options": {"temperature": 0}}
+    request = urllib.request.Request(
+        "http://localhost:11434/api/generate",
+        data=json.dumps(data).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request) as response:
+        return json.loads(response.read())["response"]
+
 results = retrieve([0.7, 0.7, 0.0], k=2)
-print(build_prompt("What do animals eat?", results))
+prompt = build_prompt("What is the capital of France?", results)
+print(ask_llm(prompt))
