@@ -33,3 +33,16 @@ def retrieve(question_vector, k):
 
 print(retrieve([1.0, 0.0, 0.0], k=2))  # What do pets do?
 print(retrieve([0.7, 0.7, 0.0], k=1))  # What do animals eat?
+
+def build_prompt(question, results):
+    context = ""
+    for score, text in results:
+        context = context + text + "\n"
+    return f"""Answer using only this context. If the answer isn't there, say "I don't know".
+
+Context:
+{context}
+Question: {"What do animals eat?"}"""
+
+results = retrieve([0.7, 0.7, 0.0], k=2)
+print(build_prompt("What do animals eat?", results))
